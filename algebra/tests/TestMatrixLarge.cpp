@@ -22,9 +22,52 @@ namespace LCNS::large
             // Jsut return the array of coefficients
             return mat._coeff;
         }
+
+        template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+        static unsigned int paddedCols(const MatrixLarge<coordinate, rows, cols>& mat)
+        { return mat._numPaddedCols; }
     };
 
     using Access = MatrixLargeTestAccess;
+
+    void matPrint(const auto& mat)
+    {
+        const auto [rows, cols] = mat.dimensions();
+
+        for (unsigned int i{}; i < rows; ++i)
+        {
+            for (unsigned int j{}; j < cols; ++j)
+            {
+                if (j > 0)
+                {
+                    std::print(" ");
+                }
+                std::print("{:3}", mat(i, j));
+            }
+            std::println();
+        }
+    }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    void matPrintInternal(MatrixLarge<coordinate, rows, cols>& mat)
+    {
+        const auto paddedCols = Access::paddedCols(mat);
+        auto&      coeffs     = Access::coeffs(mat);
+
+        for (unsigned int i{}; i < rows; ++i)
+        {
+            for (unsigned int j{}; j < paddedCols; ++j)
+            {
+                if (j > 0)
+                {
+                    std::print(" ");
+                }
+
+                std::print("{:3}", coeffs.at(i * paddedCols) + j);
+            }
+            std::println();
+        }
+    }
 
     TEMPLATE_TEST_CASE_SIG("Check internal matrix size",
                            "[template][fixture][product]",
@@ -55,7 +98,9 @@ namespace LCNS::large
     TEMPLATE_TEST_CASE_SIG("Check using load for aligned memory",
                            "[template][fixture][product]",
                            ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
-                           (int32_t, 3, 4))
+                           (int32_t, 3, 4),
+                           (int32_t, 3, 16),
+                           (int32_t, 3, 25))
     {
         MatrixLarge<coordinate, rows, cols> mat;
 
@@ -67,14 +112,26 @@ namespace LCNS::large
             }
         }
 
+        std::println("Normal matrix view:");
+        matPrint(mat);
+
+        std::println("Internal matrix view");
+        matPrintInternal(mat);
+
+
         SECTION("Check loading aligned memory")
         {
             coordinate sum{};
+
             for (size_t i{}; i < rows; ++i)
             {
-                __m512i chunk = _mm512_load_epi32(mat.data());
-                // sum += __mm512_
+                const __m512i chunk
+                = _mm512_load_epi32(mat.data() + (i * Access::paddedCols(mat)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+
+                sum += _mm512_reduce_add_epi32(chunk);
             }
+
+            CHECK(sum == rows * cols);
         }
     }
 }

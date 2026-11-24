@@ -10,13 +10,7 @@ namespace LCNS::large
 {
 
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-#if defined(AVX512_ENABLED)
-    class alignas(64) MatrixLarge
-#elif defined(AVX2_ENBALED)
-    class alignas(32) MatrixLarge
-#else
     class MatrixLarge
-#endif
     {
     public:
         constexpr MatrixLarge() = default;
@@ -86,10 +80,17 @@ namespace LCNS::large
         constexpr unsigned int to1D(unsigned int i, unsigned int j) const;
 
     private:
-        unsigned int _rows = rows;
-        unsigned int _cols = cols;
+        unsigned int                  _rows          = rows;
+        unsigned int                  _cols          = cols;
+        static constexpr unsigned int _numPaddedCols = paddedCols();
 
-        std::array<coordinate, paddedCols() * rows> _coeff{};
+#if defined(AVX512_ENABLED)
+        alignas(64) std::array<coordinate, _numPaddedCols * rows> _coeff{};
+#elif defined(AVX2_ENBALED)
+        alignas(64) std::array<coordinate, _numPaddedCols * rows> _coeff{};
+#else
+        std::array<coordinate, _numPaddedCols * rows> _coeff{};
+#endif
 
         // Grant friendship to a dedicated test peer class
         friend struct MatrixLargeTestAccess;
