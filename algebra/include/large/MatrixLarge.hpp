@@ -99,7 +99,7 @@ namespace LCNS::large
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
     constexpr unsigned int MatrixLarge<coordinate, rows, cols>::to1D(unsigned int i, unsigned int j) const
     {
-        auto result = (i * _cols) + j;
+        auto result = (i * _numPaddedCols) + j;
         return result;
     }
 
