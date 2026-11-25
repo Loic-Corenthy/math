@@ -63,7 +63,7 @@ namespace LCNS::large
                     std::print(" ");
                 }
 
-                std::print("{:3}", coeffs.at(i * paddedCols) + j);
+                std::print("{:3}", coeffs.at((i * paddedCols) + j));
             }
             std::println();
         }
@@ -104,6 +104,13 @@ namespace LCNS::large
     {
         MatrixLarge<coordinate, rows, cols> mat;
 
+        std::println("BEFORE setting the values in the matrix");
+        std::println("Normal matrix view:");
+        matPrint(mat);
+
+        std::println("Internal matrix view");
+        matPrintInternal(mat);
+
         for (size_t i{}; i < rows; ++i)
         {
             for (size_t j{}; j < cols; ++j)
@@ -112,6 +119,7 @@ namespace LCNS::large
             }
         }
 
+        std::println("AFTER setting the values in the matrix");
         std::println("Normal matrix view:");
         matPrint(mat);
 
@@ -125,10 +133,15 @@ namespace LCNS::large
 
             for (size_t i{}; i < rows; ++i)
             {
-                const __m512i chunk
-                = _mm512_load_epi32(mat.data() + (i * Access::paddedCols(mat)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                const auto numChunks = Access::paddedCols(mat) / 16;
 
-                sum += _mm512_reduce_add_epi32(chunk);
+                for (unsigned int j{}; j < numChunks; ++j)
+                {
+                    const __m512i chunk = _mm512_load_epi32(
+                    mat.data() + ((i * Access::paddedCols(mat)) + (j * 16)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+
+                    sum += _mm512_reduce_add_epi32(chunk);
+                }
             }
 
             CHECK(sum == rows * cols);
