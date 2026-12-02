@@ -51,27 +51,6 @@ namespace LCNS::large
 
     private:
         /*!
-         * @brief Compute the num of elements in each row of the matrix including padding
-         * @return The next number following cols that is a multiple of the aligned memory size
-         */
-        static consteval unsigned int paddedCols()
-        {
-            constexpr auto numElements = static_cast<int>(64 / sizeof(coordinate));
-
-            // Remember that cols determine the number of elements in a row!!
-            // constexpr auto res = std::div(static_cast<int>(cols), numElements);
-            constexpr auto res = static_cast<int>(cols) / numElements;
-            constexpr auto mod = cols % numElements;
-
-            if (mod == 0)
-            {
-                return res * numElements;
-            }
-
-            return (res + 1) * numElements;
-        }
-
-        /*!
          * @brief Unnamed helper function to get the 1D equalent of i and j
          * @param i is the index of the row where to find the coefficient to access
          * @param j is the index of the column where to find the coefficient to access
@@ -80,16 +59,46 @@ namespace LCNS::large
         constexpr unsigned int to1D(unsigned int i, unsigned int j) const;
 
     private:
-        unsigned int                  _rows          = rows;
-        unsigned int                  _cols          = cols;
-        static constexpr unsigned int _numPaddedCols = paddedCols();
-
 #if defined(AVX512_ENABLED)
-        alignas(64) std::array<coordinate, _numPaddedCols * rows> _coeff{};
+        static constexpr unsigned int _blockSize{ 64 };
 #elif defined(AVX2_ENBALED)
-        alignas(64) std::array<coordinate, _numPaddedCols * rows> _coeff{};
+        static constexpr unsigned int _blockSize{ 32 };
+#endif
+
+        static consteval int _numElementsPerBlock()
+        {
+            // Fix me
+            return static_cast<int>(_blockSize / sizeof(coordinate));
+        }
+
+        static consteval int _numBlocksPerRow()
+        {
+            // Remember that cols determine the number of elements in a row!!
+            // constexpr auto res = std::div(static_cast<int>(cols), numElements);
+            constexpr auto res = static_cast<int>(cols) / _numElementsPerBlock();
+            constexpr auto mod = cols % _numElementsPerBlock();
+
+            return mod == 0 ? res : res + 1;
+        }
+
+
+        /*!
+         * @brief Compute the num of elements in each row of the matrix including padding
+         * @return The next number following cols that is a multiple of the aligned memory size
+         */
+        static consteval int _numPaddedCols()
+        {
+            // Fix me
+            return _numElementsPerBlock() * _numBlocksPerRow();
+        }
+
+        unsigned int _rows = rows;
+        unsigned int _cols = cols;
+
+#if defined(AVX_ENABLED_ON_CPU)
+        alignas(_blockSize) std::array<coordinate, _numPaddedCols() * rows> _coeff{};
 #else
-        std::array<coordinate, _numPaddedCols * rows> _coeff{};
+        std::array<coordinate, _numPaddedCols() * rows> _coeff{};
 #endif
 
         // Grant friendship to a dedicated test peer class

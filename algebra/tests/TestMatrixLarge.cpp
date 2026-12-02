@@ -19,13 +19,17 @@ namespace LCNS::large
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
         static auto& coeffs(MatrixLarge<coordinate, rows, cols>& mat)
         {
-            // Jsut return the array of coefficients
+            // Just return the array of coefficients
             return mat._coeff;
         }
 
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
         static unsigned int paddedCols(const MatrixLarge<coordinate, rows, cols>& mat)
         { return mat._numPaddedCols; }
+
+        template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+        static unsigned int numElementPerBlock(const MatrixLarge<coordinate, rows, cols>& mat)
+        { return mat._numElementPerBlock; }
     };
 
     using Access = MatrixLargeTestAccess;
@@ -115,7 +119,7 @@ namespace LCNS::large
         {
             for (size_t j{}; j < cols; ++j)
             {
-                mat(i, j) = 1;
+                mat(i, j) = static_cast<coordinate>(1);
             }
         }
 
