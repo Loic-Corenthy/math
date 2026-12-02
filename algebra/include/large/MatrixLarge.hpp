@@ -1,0 +1,148 @@
+#pragma once
+
+#include "algebra/Internal.hpp"
+
+#include <array>
+#include <cstdlib>
+#include <stdexcept>
+
+namespace LCNS::large
+{
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    class MatrixLarge
+    {
+    public:
+        constexpr MatrixLarge() = default;
+
+        /*!
+         * @brief Accessor (read/write)
+         * @param i is the index of the row where to find the coefficient to access
+         * @param j is the index of the column where to find the coefficient to access
+         * @return a reference on the corresponding coefficient
+         */
+        [[nodiscard]] constexpr coordinate& operator()(unsigned int i, unsigned int j);
+
+        /*!
+         * @brief Accessor (read only)
+         * @param i is the index of the row where to find the coefficient to access
+         * @param j is the index of the column where to find the coefficient to access
+         * @return the corresponding coefficient
+         */
+        [[nodiscard]] constexpr coordinate operator()(unsigned int i, unsigned int j) const;
+
+        /*!
+         * @brief Get the matrix dimentions
+         * @return a tuple with the row and column counts. To be used as `const auto [rows, cols] = matrix.dimensions();`
+         */
+        [[nodiscard]] constexpr std::tuple<unsigned int, unsigned int> dimensions() const;
+
+        /*!
+         * @brief Get a pointer to the internal coefficients (read/write)
+         * @return a pointer to the first element of _coeff
+         */
+        [[nodiscard]] coordinate* data();
+
+        /*!
+         * @brief Get a pointer to the internal coefficients (read only)
+         * @return a pointer to the first element of _coeff
+         */
+        [[nodiscard]] const coordinate* data() const;
+
+    private:
+        /*!
+         * @brief Unnamed helper function to get the 1D equalent of i and j
+         * @param i is the index of the row where to find the coefficient to access
+         * @param j is the index of the column where to find the coefficient to access
+         * @return the equivalent index to access the coefficient in _coeff
+         */
+        constexpr unsigned int to1D(unsigned int i, unsigned int j) const;
+
+    private:
+#if defined(AVX512_ENABLED)
+        static constexpr unsigned int _blockSize{ 64 };
+#elif defined(AVX2_ENBALED)
+        static constexpr unsigned int _blockSize{ 32 };
+#endif
+
+        static consteval int _numElementsPerBlock()
+        {
+            // Fix me
+            return static_cast<int>(_blockSize / sizeof(coordinate));
+        }
+
+        static consteval int _numBlocksPerRow()
+        {
+            // Remember that cols determine the number of elements in a row!!
+            // constexpr auto res = std::div(static_cast<int>(cols), numElements);
+            constexpr auto res = static_cast<int>(cols) / _numElementsPerBlock();
+            constexpr auto mod = cols % _numElementsPerBlock();
+
+            return mod == 0 ? res : res + 1;
+        }
+
+
+        /*!
+         * @brief Compute the num of elements in each row of the matrix including padding
+         * @return The next number following cols that is a multiple of the aligned memory size
+         */
+        static consteval int _numPaddedCols()
+        {
+            // Fix me
+            return _numElementsPerBlock() * _numBlocksPerRow();
+        }
+
+        unsigned int _rows = rows;
+        unsigned int _cols = cols;
+
+#if defined(AVX_ENABLED_ON_CPU)
+        alignas(_blockSize) std::array<coordinate, _numPaddedCols() * rows> _coeff{};
+#else
+        std::array<coordinate, _numPaddedCols() * rows> _coeff{};
+#endif
+
+        // Grant friendship to a dedicated test peer class
+        friend struct MatrixLargeTestAccess;
+    };
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr unsigned int MatrixLarge<coordinate, rows, cols>::to1D(unsigned int i, unsigned int j) const
+    {
+        auto result = (i * _numPaddedCols) + j;
+        return result;
+    }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr coordinate& MatrixLarge<coordinate, rows, cols>::operator()(unsigned int i, unsigned int j)
+    {
+        if (rows <= i || cols <= j)
+        {
+            throw std::out_of_range("Index out of range to access matrix coefficient");
+        }
+
+        return _coeff[to1D(i, j)];
+    }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr coordinate MatrixLarge<coordinate, rows, cols>::operator()(unsigned int i, unsigned int j) const
+    {
+        if (rows <= i || cols <= j)
+        {
+            throw std::out_of_range("Index out of range to access matrix coefficient");
+        }
+
+        return _coeff[to1D(i, j)];
+    }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr std::tuple<unsigned int, unsigned int> MatrixLarge<coordinate, rows, cols>::dimensions() const
+    { return std::make_tuple(_rows, _cols); }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    coordinate* MatrixLarge<coordinate, rows, cols>::data()
+    { return _coeff.data(); }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    const coordinate* MatrixLarge<coordinate, rows, cols>::data() const
+    { return _coeff.data(); }
+}
