@@ -25,11 +25,15 @@ namespace LCNS::large
 
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
         static unsigned int paddedCols(const MatrixLarge<coordinate, rows, cols>& mat)
-        { return mat._numPaddedCols; }
+        { return mat._numPaddedCols(); }
 
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-        static unsigned int numElementPerBlock(const MatrixLarge<coordinate, rows, cols>& mat)
-        { return mat._numElementPerBlock; }
+        static unsigned int numElementsPerBlock(const MatrixLarge<coordinate, rows, cols>& mat)
+        { return mat._numElementsPerBlock(); }
+
+        template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+        static unsigned int numBlockPerRow(const MatrixLarge<coordinate, rows, cols>& mat)
+        { return mat._numBlocksPerRow(); }
     };
 
     using Access = MatrixLargeTestAccess;
@@ -88,13 +92,24 @@ namespace LCNS::large
     {
         MatrixLarge<coordinate, rows, cols> mat;
 
-
         SECTION("Check the internal size of the array containing the coefficients")
         {
             const auto expectedSize = LCNS::precomputedSize<coordinate, rows, cols>();
             const auto name         = LCNS::type_name<coordinate>();
             std::println("For a matrix <{},{},{}>, the reserved memory is for {} elements", name, rows, cols, expectedSize);
             CHECK(Access::coeffs(mat).size() == expectedSize);
+        }
+
+        SECTION("Check invariants")
+        {
+            if constexpr (std::is_same_v<coordinate, int32_t> or std::is_same_v<coordinate, float>)
+            {
+                CHECK(Access::numElementsPerBlock(mat) == 16);
+            }
+            else if constexpr (std::is_same_v<coordinate, double>)
+            {
+                CHECK(Access::numElementsPerBlock(mat) == 8);
+            }
         }
     }
 
@@ -104,7 +119,8 @@ namespace LCNS::large
                            ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
                            (int32_t, 3, 4),
                            (int32_t, 3, 16),
-                           (int32_t, 3, 25))
+                           (int32_t, 3, 25),
+                           (double, 2, 7))
     {
         MatrixLarge<coordinate, rows, cols> mat;
 
@@ -137,12 +153,13 @@ namespace LCNS::large
 
             for (size_t i{}; i < rows; ++i)
             {
-                const auto numChunks = Access::paddedCols(mat) / 16;
-
-                for (unsigned int j{}; j < numChunks; ++j)
+                for (unsigned int j{}; j < Access::numBlockPerRow(mat); ++j)
                 {
+                    const auto columnCount = Access::paddedCols(mat);
+                    const auto blockCount  = Access::numElementsPerBlock(mat);
+
                     const __m512i chunk = _mm512_load_epi32(
-                    mat.data() + ((i * Access::paddedCols(mat)) + (j * 16)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                    mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
                     sum += _mm512_reduce_add_epi32(chunk);
                 }

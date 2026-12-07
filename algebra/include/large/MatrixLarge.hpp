@@ -65,28 +65,27 @@ namespace LCNS::large
         static constexpr unsigned int _blockSize{ 32 };
 #endif
 
-        static consteval int _numElementsPerBlock()
+        static consteval unsigned int _numElementsPerBlock()
         {
             // Fix me
-            return static_cast<int>(_blockSize / sizeof(coordinate));
+            return static_cast<unsigned int>(_blockSize / sizeof(coordinate));
         }
 
-        static consteval int _numBlocksPerRow()
+        static consteval unsigned int _numBlocksPerRow()
         {
             // Remember that cols determine the number of elements in a row!!
             // constexpr auto res = std::div(static_cast<int>(cols), numElements);
-            constexpr auto res = static_cast<int>(cols) / _numElementsPerBlock();
+            constexpr auto res = cols / _numElementsPerBlock();
             constexpr auto mod = cols % _numElementsPerBlock();
 
             return mod == 0 ? res : res + 1;
         }
 
-
         /*!
          * @brief Compute the num of elements in each row of the matrix including padding
          * @return The next number following cols that is a multiple of the aligned memory size
          */
-        static consteval int _numPaddedCols()
+        static consteval unsigned int _numPaddedCols()
         {
             // Fix me
             return _numElementsPerBlock() * _numBlocksPerRow();
@@ -108,7 +107,7 @@ namespace LCNS::large
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
     constexpr unsigned int MatrixLarge<coordinate, rows, cols>::to1D(unsigned int i, unsigned int j) const
     {
-        auto result = (i * _numPaddedCols) + j;
+        auto result = (i * _numPaddedCols()) + j;
         return result;
     }
 
