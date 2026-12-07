@@ -17,22 +17,22 @@ namespace LCNS::large
     struct MatrixLargeTestAccess
     {
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-        static auto& coeffs(MatrixLarge<coordinate, rows, cols>& mat)
+        static constexpr auto& coeffs(MatrixLarge<coordinate, rows, cols>& mat)
         {
             // Just return the array of coefficients
             return mat._coeff;
         }
 
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-        static unsigned int paddedCols(const MatrixLarge<coordinate, rows, cols>& mat)
+        static constexpr unsigned int paddedCols(const MatrixLarge<coordinate, rows, cols>& mat)
         { return mat._numPaddedCols(); }
 
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-        static unsigned int numElementsPerBlock(const MatrixLarge<coordinate, rows, cols>& mat)
+        static constexpr unsigned int numElementsPerBlock(const MatrixLarge<coordinate, rows, cols>& mat)
         { return mat._numElementsPerBlock(); }
 
         template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-        static unsigned int numBlockPerRow(const MatrixLarge<coordinate, rows, cols>& mat)
+        static constexpr unsigned int numBlockPerRow(const MatrixLarge<coordinate, rows, cols>& mat)
         { return mat._numBlocksPerRow(); }
     };
 
@@ -56,9 +56,10 @@ namespace LCNS::large
         }
     }
 
-    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
-    void matPrintInternal(MatrixLarge<coordinate, rows, cols>& mat)
+    void matPrintInternal(auto& mat)
     {
+        const auto [rows, cols] = mat.dimensions();
+
         const auto paddedCols = Access::paddedCols(mat);
         auto&      coeffs     = Access::coeffs(mat);
 
@@ -76,6 +77,19 @@ namespace LCNS::large
             std::println();
         }
     }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    void setAllCoefficientsToOne(MatrixLarge<coordinate, rows, cols>& mat)
+    {
+        for (size_t i{}; i < rows; ++i)
+        {
+            for (size_t j{}; j < cols; ++j)
+            {
+                mat(i, j) = static_cast<coordinate>(1);
+            }
+        }
+    }
+
 
     TEMPLATE_TEST_CASE_SIG("Check internal matrix size",
                            "[template][fixture][product]",
@@ -120,26 +134,22 @@ namespace LCNS::large
                            (int32_t, 3, 4),
                            (int32_t, 3, 16),
                            (int32_t, 3, 25),
-                           (double, 2, 7))
+                           (float, 1, 4),
+                           (float, 5, 16),
+                           (float, 6, 35),
+                           (double, 2, 7),
+                           (double, 4, 8),
+                           (double, 5, 17))
     {
         MatrixLarge<coordinate, rows, cols> mat;
 
-        std::println("BEFORE setting the values in the matrix");
-        std::println("Normal matrix view:");
-        matPrint(mat);
+        constexpr auto columnCount = Access::paddedCols(mat);
+        constexpr auto blockCount  = Access::numElementsPerBlock(mat);
 
-        std::println("Internal matrix view");
-        matPrintInternal(mat);
+        std::println("Currently tested matrix:\nrows: {}\ncols: {}\npaddedCols: {}\nnum elements per block: {}", rows, cols, columnCount, blockCount);
 
-        for (size_t i{}; i < rows; ++i)
-        {
-            for (size_t j{}; j < cols; ++j)
-            {
-                mat(i, j) = static_cast<coordinate>(1);
-            }
-        }
+        setAllCoefficientsToOne(mat);
 
-        std::println("AFTER setting the values in the matrix");
         std::println("Normal matrix view:");
         matPrint(mat);
 
@@ -155,13 +165,27 @@ namespace LCNS::large
             {
                 for (unsigned int j{}; j < Access::numBlockPerRow(mat); ++j)
                 {
-                    const auto columnCount = Access::paddedCols(mat);
-                    const auto blockCount  = Access::numElementsPerBlock(mat);
+                    if constexpr (std::is_same_v<coordinate, int32_t>)
+                    {
+                        const __m512i chunk = _mm512_load_epi32(
+                        mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
-                    const __m512i chunk = _mm512_load_epi32(
-                    mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                        sum += _mm512_reduce_add_epi32(chunk);
+                    }
+                    else if constexpr (std::is_same_v<coordinate, float>)
+                    {
+                        const __m512 chunk = _mm512_load_ps(
+                        mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
-                    sum += _mm512_reduce_add_epi32(chunk);
+                        sum += _mm512_reduce_add_ps(chunk);
+                    }
+                    else if constexpr (std::is_same_v<coordinate, double>)
+                    {
+                        const __m512d chunk = _mm512_load_pd(
+                        mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+
+                        sum += _mm512_reduce_add_pd(chunk);
+                    }
                 }
             }
 
