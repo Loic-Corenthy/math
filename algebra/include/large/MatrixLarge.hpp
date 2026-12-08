@@ -13,7 +13,16 @@ namespace LCNS::large
     class MatrixLarge
     {
     public:
+        /*!
+         * @brief Default constructor.
+         */
         constexpr MatrixLarge() = default;
+
+        /*!
+         * @brief Constructor with scalar parameter.
+         * @param scalar is the scalar value that will be set to the diagonal coefficients
+         */
+        constexpr explicit MatrixLarge(auto scalar);
 
         /*!
          * @brief Accessor (read/write)
@@ -103,6 +112,22 @@ namespace LCNS::large
         // Grant friendship to a dedicated test peer class
         friend struct MatrixLargeTestAccess;
     };
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr MatrixLarge<coordinate, rows, cols>::MatrixLarge(auto scalar)
+    {
+        static_assert(std::is_same_v<decltype(scalar), coordinate>);
+
+        const auto diag = std::min(_rows, _cols);
+
+        for (unsigned int i = 0; i < diag; ++i)
+        {
+            for (unsigned int j = 0; j < diag; ++j)
+            {
+                _coeff[to1D(i, j)] = (i == j) ? scalar : static_cast<coordinate>(0);
+            }
+        }
+    }
 
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
     constexpr unsigned int MatrixLarge<coordinate, rows, cols>::to1D(unsigned int i, unsigned int j) const

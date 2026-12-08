@@ -92,7 +92,7 @@ namespace LCNS::large
 
 
     TEMPLATE_TEST_CASE_SIG("Check internal matrix size",
-                           "[template][fixture][product]",
+                           "[matrixlarge][internal][size]",
                            ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
                            (int32_t, 3, 4),
                            (int32_t, 3, 16),
@@ -129,7 +129,7 @@ namespace LCNS::large
 
 
     TEMPLATE_TEST_CASE_SIG("Check using load for aligned memory",
-                           "[template][fixture][product]",
+                           "[matrixlarge][internal][alignment]",
                            ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
                            (int32_t, 3, 4),
                            (int32_t, 3, 16),
@@ -200,6 +200,52 @@ namespace LCNS::large
             }
 
             CHECK(sum == rows * cols);
+        }
+    }
+
+
+    TEMPLATE_TEST_CASE_SIG("Check using load for aligned memory",
+                           "[matrixlarge][constructor][diagonal]",
+                           ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
+                           (int32_t, 3, 4),
+                           (int32_t, 3, 16),
+                           (int32_t, 3, 25),
+                           (int64_t, 8, 5),
+                           (int64_t, 8, 8),
+                           (int64_t, 13, 19),
+                           (float, 1, 4),
+                           (float, 5, 16),
+                           (float, 6, 35),
+                           (double, 2, 7),
+                           (double, 4, 8),
+                           (double, 5, 17))
+    {
+        constexpr coordinate                          testDiagValue{ 3 };
+        constexpr MatrixLarge<coordinate, rows, cols> mat(testDiagValue);
+
+        SECTION("Check that each diagonal element equals testDiagValue")
+        {
+            // Go along the smallest dimension
+            const auto diagSize = rows < cols ? rows : cols;
+
+            for (size_t i{}; i < diagSize; ++i)
+            {
+                CHECK(mat(i, i) == testDiagValue);
+            }
+        }
+
+        SECTION("Check that all other elements are null")
+        {
+            for (size_t i{}; i < rows; ++i)
+            {
+                for (size_t j{}; j < cols; ++j)
+                {
+                    if (i != j)
+                    {
+                        CHECK(mat(i, j) == static_cast<coordinate>(0));
+                    }
+                }
+            }
         }
     }
 }
