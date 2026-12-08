@@ -134,6 +134,9 @@ namespace LCNS::large
                            (int32_t, 3, 4),
                            (int32_t, 3, 16),
                            (int32_t, 3, 25),
+                           (int64_t, 8, 5),
+                           (int64_t, 8, 8),
+                           (int64_t, 13, 19),
                            (float, 1, 4),
                            (float, 5, 16),
                            (float, 6, 35),
@@ -157,7 +160,7 @@ namespace LCNS::large
         matPrintInternal(mat);
 
 
-        SECTION("Check loading aligned memory")
+        SECTION("Check loading aligned memory by verifying with sum of elements as well known quantity")
         {
             coordinate sum{};
 
@@ -171,6 +174,13 @@ namespace LCNS::large
                         mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
                         sum += _mm512_reduce_add_epi32(chunk);
+                    }
+                    if constexpr (std::is_same_v<coordinate, int64_t>)
+                    {
+                        const __m512i chunk = _mm512_load_epi64(
+                        mat.data() + ((i * columnCount) + (j * blockCount)));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+
+                        sum += _mm512_reduce_add_epi64(chunk);
                     }
                     else if constexpr (std::is_same_v<coordinate, float>)
                     {
