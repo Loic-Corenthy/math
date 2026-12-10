@@ -11,6 +11,7 @@
 #endif
 
 #include <print>
+#include <random>
 
 namespace LCNS::large
 {
@@ -40,6 +41,7 @@ namespace LCNS::large
 
     void matPrint(const auto& mat)
     {
+        std::println("Mat");
         const auto [rows, cols] = mat.dimensions();
 
         for (unsigned int i{}; i < rows; ++i)
@@ -58,6 +60,8 @@ namespace LCNS::large
 
     void matPrintInternal(auto& mat)
     {
+        std::println("Internal representation");
+
         const auto [rows, cols] = mat.dimensions();
 
         const auto paddedCols = Access::paddedCols(mat);
@@ -90,6 +94,31 @@ namespace LCNS::large
         }
     }
 
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    MatrixLarge<coordinate, rows, cols> generate_random_matrix(coordinate min, coordinate max)
+    {
+        MatrixLarge<coordinate, rows, cols> result;
+
+        std::random_device rand_dev;
+        std::mt19937       gen(rand_dev());
+
+        if constexpr (std::is_integral_v<coordinate>)
+        {
+            std::uniform_int_distribution<> dis(min, max);
+            std::generate(result.data(),
+                          result.data() + (rows * cols),  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                          [&]() { return static_cast<coordinate>(dis(gen)); });
+        }
+        else
+        {
+            std::uniform_real_distribution<> dis(min, max);
+            std::generate(result.data(),
+                          result.data() + (rows * cols),  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                          [&]() { return static_cast<coordinate>(dis(gen)); });
+        }
+
+        return result;
+    }
 
     TEMPLATE_TEST_CASE_SIG("Check internal matrix size",
                            "[matrixlarge][internal][size]",
@@ -153,10 +182,7 @@ namespace LCNS::large
 
         setAllCoefficientsToOne(mat);
 
-        std::println("Normal matrix view:");
         matPrint(mat);
-
-        std::println("Internal matrix view");
         matPrintInternal(mat);
 
 
@@ -247,5 +273,33 @@ namespace LCNS::large
                 }
             }
         }
+    }
+
+
+    TEMPLATE_TEST_CASE_SIG("Operator ==",
+                           "[matrixlarge][operator][comparision]",
+                           ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
+                           // (int32_t, 123, 244),
+                           (int64_t, 3, 10)
+                           // (float, 1, 4),
+                           // (float, 5, 16),
+                           // (float, 6, 35),
+                           // (double, 2, 7),
+                           // (double, 4, 8),
+                           // (double, 5, 17)
+    )
+    {
+        auto mat  = generate_random_matrix<coordinate, rows, cols>(0, 1'000'000);
+        auto copy = mat;
+
+        matPrint(mat);
+        matPrintInternal(mat);
+
+        copy(2, 3) = copy(2, 3) + 1;
+        matPrint(copy);
+        matPrintInternal(copy);
+
+        SECTION("Check that all the matrices are equal")
+        { CHECK(mat == copy); }
     }
 }

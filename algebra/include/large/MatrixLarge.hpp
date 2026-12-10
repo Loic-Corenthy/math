@@ -3,8 +3,11 @@
 #include "algebra/Internal.hpp"
 
 #include <array>
-#include <cstdlib>
 #include <stdexcept>
+
+#ifdef AVX_ENABLED_ON_CPU
+#include <immintrin.h>
+#endif
 
 namespace LCNS::large
 {
@@ -39,6 +42,13 @@ namespace LCNS::large
          * @return the corresponding coefficient
          */
         [[nodiscard]] constexpr coordinate operator()(unsigned int i, unsigned int j) const;
+
+        /*!
+         * @brief Comparision operator
+         * @param rhs is the matrix to compare coefficients from
+         * @return true if all coordinates of this matrix and rhs are equal
+         */
+        constexpr bool operator==(const MatrixLarge<coordinate, rows, cols>& rhs) const;
 
         /*!
          * @brief Get the matrix dimentions
@@ -156,6 +166,33 @@ namespace LCNS::large
         }
 
         return _coeff[to1D(i, j)];
+    }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr bool MatrixLarge<coordinate, rows, cols>::operator==(const MatrixLarge<coordinate, rows, cols>& rhs) const
+    {
+        // If the dimensions differ, the matrices are not equal
+        if (_rows != rhs._rows || _cols != rhs._cols)
+        {
+            return false;
+        }
+
+        bool areEqual{ true };
+
+        if constexpr (std::is_integral_v<coordinate>)
+        {
+            for (unsigned int i{}; i < _coeff.size(); i += _numElementsPerBlock())
+            {
+                {
+                    const __m512i  lhsBlock = _mm512_load_epi64(_coeff.data() + i);
+                    const __m512i  rhsBlock = _mm512_load_epi64(rhs._coeff.data() + i);
+                    const __mmask8 mask     = _mm512_cmpeq_epi64_mask(lhsBlock, rhsBlock);
+                    areEqual &= mask == 0XFF;
+                }
+            }
+
+            return areEqual;
+        }
     }
 
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
