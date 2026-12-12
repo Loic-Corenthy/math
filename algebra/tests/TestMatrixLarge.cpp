@@ -105,20 +105,39 @@ namespace LCNS::large
         if constexpr (std::is_integral_v<coordinate>)
         {
             std::uniform_int_distribution<> dis(min, max);
-            std::generate(result.data(),
-                          result.data() + (rows * cols),  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-                          [&]() { return static_cast<coordinate>(dis(gen)); });
+
+            for (unsigned int i{}; i < rows; ++i)
+            {
+                auto begin = result.data() + (i * Access::paddedCols(result));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                auto end   = begin + cols;                                      // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                std::generate(begin, end, [&]() { return static_cast<coordinate>(dis(gen)); });
+            }
         }
         else
         {
             std::uniform_real_distribution<> dis(min, max);
-            std::generate(result.data(),
-                          result.data() + (rows * cols),  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-                          [&]() { return static_cast<coordinate>(dis(gen)); });
+            for (unsigned int i{}; i < rows; ++i)
+            {
+                auto begin = result.data() + (i * Access::paddedCols(result));  // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                auto end   = begin + cols;                                      // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                std::generate(begin, end, [&]() { return static_cast<coordinate>(dis(gen)); });
+            }
         }
 
         return result;
     }
+
+    std::tuple<int, int> generate_random_indices(const int maxRows, const int maxCols)
+    {
+        std::random_device rand_dev;
+        std::mt19937       gen(rand_dev());
+
+        std::uniform_int_distribution<> disRows(0, maxRows);
+        std::uniform_int_distribution<> disCols(0, maxCols);
+
+        return { disRows(gen), disCols(gen) };
+    }
+
 
     TEMPLATE_TEST_CASE_SIG("Check internal matrix size",
                            "[matrixlarge][internal][size]",
@@ -279,8 +298,9 @@ namespace LCNS::large
     TEMPLATE_TEST_CASE_SIG("Operator ==",
                            "[matrixlarge][operator][comparision]",
                            ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
-                           // (int32_t, 123, 244),
-                           (int64_t, 3, 10)
+                           (int32_t, 123, 244),
+                           (int64_t, 32, 111),
+                           (int64_t, 51, 89)
                            // (float, 1, 4),
                            // (float, 5, 16),
                            // (float, 6, 35),
@@ -289,17 +309,22 @@ namespace LCNS::large
                            // (double, 5, 17)
     )
     {
-        auto mat  = generate_random_matrix<coordinate, rows, cols>(0, 1'000'000);
-        auto copy = mat;
+        auto mat = generate_random_matrix<coordinate, rows, cols>(0, 1'000'000);
 
-        matPrint(mat);
-        matPrintInternal(mat);
+        SECTION("Check equal matrices")
+        {
+            auto copy = mat;
 
-        copy(2, 3) = copy(2, 3) + 1;
-        matPrint(copy);
-        matPrintInternal(copy);
+            CHECK(mat == copy);
+        }
 
-        SECTION("Check that all the matrices are equal")
-        { CHECK(mat == copy); }
+        SECTION("Check distinct matrices")
+        {
+            auto distinctCopy            = mat;
+            const auto [rowIdx, colIdx]  = generate_random_indices(rows, cols);
+            distinctCopy(rowIdx, colIdx) = distinctCopy(rowIdx, colIdx) + 1;
+
+            CHECK(mat != distinctCopy);
+        }
     }
 }

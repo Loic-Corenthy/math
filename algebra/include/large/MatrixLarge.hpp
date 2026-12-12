@@ -3,6 +3,7 @@
 #include "algebra/Internal.hpp"
 
 #include <array>
+#include <cstdint>
 #include <stdexcept>
 
 #ifdef AVX_ENABLED_ON_CPU
@@ -179,20 +180,26 @@ namespace LCNS::large
 
         bool areEqual{ true };
 
-        if constexpr (std::is_integral_v<coordinate>)
+        for (unsigned int i{}; i < _coeff.size(); i += _numElementsPerBlock())
         {
-            for (unsigned int i{}; i < _coeff.size(); i += _numElementsPerBlock())
+            if constexpr (std::is_same_v<coordinate, int64_t> or std::is_same_v<coordinate, uint64_t>)
             {
-                {
-                    const __m512i  lhsBlock = _mm512_load_epi64(_coeff.data() + i);
-                    const __m512i  rhsBlock = _mm512_load_epi64(rhs._coeff.data() + i);
-                    const __mmask8 mask     = _mm512_cmpeq_epi64_mask(lhsBlock, rhsBlock);
-                    areEqual &= mask == 0XFF;
-                }
+                const __m512i  lhsBlock = _mm512_load_epi64(_coeff.data() + i);
+                const __m512i  rhsBlock = _mm512_load_epi64(rhs._coeff.data() + i);
+                const __mmask8 mask     = _mm512_cmpeq_epi64_mask(lhsBlock, rhsBlock);
+                areEqual &= mask == 0XFF;  // 8 elements in mask
             }
-
-            return areEqual;
+            else if constexpr (std::is_same_v<coordinate, int32_t> or std::is_same_v<coordinate, uint32_t>)
+            {
+                const __m512i   lhsBlock = _mm512_load_epi32(_coeff.data() + i);
+                const __m512i   rhsBlock = _mm512_load_epi32(rhs._coeff.data() + i);
+                const __mmask16 mask     = _mm512_cmpeq_epi32_mask(lhsBlock, rhsBlock);
+                areEqual &= mask == 0XFFFF;  // 16 elements in mask
+            }
+            // todo: implement for float and double
         }
+
+        return areEqual;
     }
 
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
