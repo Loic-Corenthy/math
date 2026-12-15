@@ -132,8 +132,8 @@ namespace LCNS::large
         std::random_device rand_dev;
         std::mt19937       gen(rand_dev());
 
-        std::uniform_int_distribution<> disRows(0, maxRows);
-        std::uniform_int_distribution<> disCols(0, maxCols);
+        std::uniform_int_distribution<> disRows(0, maxRows - 1);
+        std::uniform_int_distribution<> disCols(0, maxCols - 1);
 
         return { disRows(gen), disCols(gen) };
     }
@@ -299,21 +299,21 @@ namespace LCNS::large
                            "[matrixlarge][operator][comparision]",
                            ((Coordinate coordinate, unsigned int rows, unsigned int cols), coordinate, rows, cols),
                            (int32_t, 123, 244),
-                           (int64_t, 32, 111),
-                           (int64_t, 51, 89)
-                           // (float, 1, 4),
-                           // (float, 5, 16),
-                           // (float, 6, 35),
-                           // (double, 2, 7),
-                           // (double, 4, 8),
-                           // (double, 5, 17)
-    )
+                           (int32_t, 21, 117),
+                           (int64_t, 32, 101),
+                           (int64_t, 51, 89),
+                           (float, 1, 4),
+                           (float, 5, 16),
+                           (float, 6, 35),
+                           (double, 2, 7),
+                           (double, 4, 8),
+                           (double, 5, 17))
     {
-        auto mat = generate_random_matrix<coordinate, rows, cols>(0, 1'000'000);
+        const auto mat = generate_random_matrix<coordinate, rows, cols>(0, 1'000'000);
 
         SECTION("Check equal matrices")
         {
-            auto copy = mat;
+            const auto copy = mat;
 
             CHECK(mat == copy);
         }
