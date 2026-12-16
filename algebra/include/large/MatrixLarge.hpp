@@ -52,6 +52,34 @@ namespace LCNS::large
         constexpr bool operator==(const MatrixLarge<coordinate, rows, cols>& rhs) const;
 
         /*!
+         * @brief Addition operator. Do not modify this object.
+         * @param rhs is the matrix to add to this one
+         * @return a matrix corresponding to the addition: this + rhs
+         */
+        constexpr MatrixLarge<coordinate, rows, cols> operator+(const MatrixLarge<coordinate, rows, cols>& rhs) const;
+
+        /*!
+         * @brief Substraction operator. Do not modify this object.
+         * @param rhs is the matrix whose coeffients will be substracted from this one
+         * @return a matrix corresponding to the substraction: this - rhs
+         */
+        constexpr MatrixLarge<coordinate, rows, cols> operator-(const MatrixLarge<coordinate, rows, cols>& rhs) const;
+
+        /*!
+         * @brief Multiplication by a scalar operator
+         * @param scalar is the scalar value that will multiply all the coefficients
+         * @return a reference on this object after the operation
+         */
+        MatrixLarge<coordinate, rows, cols>& operator*=(auto scalar);
+
+        /*!
+         * @brief Division by a scalar operator
+         * @param scalar is the scalar value from which all the coefficients will be divided
+         * @return a reference on this object after the operation
+         */
+        MatrixLarge<coordinate, rows, cols>& operator/=(auto scalar);
+
+        /*!
          * @brief Get the matrix dimentions
          * @return a tuple with the row and column counts. To be used as `const auto [rows, cols] = matrix.dimensions();`
          */
@@ -217,6 +245,52 @@ namespace LCNS::large
         }
 
         return areEqual;
+    }
+
+    template <Coordinate coordinate, unsigned int rows, unsigned int cols>
+    constexpr MatrixLarge<coordinate, rows, cols> MatrixLarge<coordinate, rows, cols>::operator+(const MatrixLarge<coordinate, rows, cols>& rhs) const
+    {
+        MatrixLarge<coordinate, rows, cols> result;
+
+        // If the dimensions differ, we can't add them
+        if (_rows != rhs._rows || _cols != rhs._cols)
+        {
+            return result;
+        }
+
+        for (unsigned int i{}; i < _coeff.size(); i += _numElementsPerBlock())
+        {
+            if constexpr (std::is_same_v<coordinate, int32_t> or std::is_same_v<coordinate, uint32_t>)
+            {
+                const __m512i lhsBlock = _mm512_load_epi32(_coeff.data() + i);
+                const __m512i rhsBlock = _mm512_load_epi32(rhs._coeff.data() + i);
+                // const __mmask16 mask     =
+            }
+            else if constexpr (std::is_same_v<coordinate, int64_t> or std::is_same_v<coordinate, uint64_t>)
+            {
+                const __m512i  lhsBlock = _mm512_load_epi64(_coeff.data() + i);
+                const __m512i  rhsBlock = _mm512_load_epi64(rhs._coeff.data() + i);
+                const __mmask8 mask     = _mm512_cmpeq_epi64_mask(lhsBlock, rhsBlock);
+            }
+            else if constexpr (std::is_same_v<coordinate, float>)
+            {
+                const __m512    lhsBlock = _mm512_load_ps(_coeff.data() + i);
+                const __m512    rhsBlock = _mm512_load_ps(rhs._coeff.data() + i);
+                const __mmask16 mask     = _mm512_cmpeq_ps_mask(lhsBlock, rhsBlock);
+            }
+            else if constexpr (std::is_same_v<coordinate, double>)
+            {
+                const __m512d  lhsBlock = _mm512_load_pd(_coeff.data() + i);
+                const __m512d  rhsBlock = _mm512_load_pd(rhs._coeff.data() + i);
+                const __mmask8 mask     = _mm512_cmpeq_pd_mask(lhsBlock, rhsBlock);
+            }
+            else
+            {
+                static_assert(false, "Unsupported type for coordinate");
+            }
+        }
+
+        return result;
     }
 
     template <Coordinate coordinate, unsigned int rows, unsigned int cols>
